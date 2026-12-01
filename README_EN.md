@@ -54,7 +54,22 @@ Lanza el script principal de instalación:
 bash install.sh
 ```
 
-> **Nota:** El script solicitará tu contraseña de `sudo` para instalar las dependencias faltantes del sistema. Posteriormente compilará `llama.cpp`, descargará el modelo Maple, configurará los 3 servidores MCP y dejará el entorno listo en la carpeta `~/maple` de tu usuario.
+> **Nota:** El script solicitará tu contraseña de `sudo` para instalar las dependencias faltantes del sistema. Posteriormente creará la carpeta `~/IA`, compilará `llama.cpp`, descargará el modelo Maple, configurará los 3 servidores MCP y dejará todo organizado así:
+
+```
+~/IA/
+├── llama.cpp/          # motor compilado (solo CPU)
+├── Modelos/
+│   └── maple/          # modelo Maple-Preview (.gguf)
+├── MCP/
+│   ├── calculator/     # MCP calculadora
+│   ├── wikipedia/      # Kiwix + ZIM + MCP Wikipedia
+│   └── man/            # MCP de manuales de Linux
+└── scripts/            # copia de los scripts de instalación
+```
+
+Puedes usar otra carpeta con `IA_DIR=/ruta bash install.sh` (o `--ia-dir /ruta`).
+Si ya tenías una instalación antigua en `~/maple`, el modelo y el ZIM se **copian** a la nueva ubicación en lugar de volver a descargarlos.
 
 ---
 

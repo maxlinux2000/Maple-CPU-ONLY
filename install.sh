@@ -2,8 +2,16 @@
 # install.sh - Instalador de la pila Maple local: Maple + MCP calculadora + Wikipedia (Kiwix) + man.
 #
 # Pon este fichero en la MISMA carpeta que el resto de scripts (1_..., 2_..., 3_..., 5_..., 10_..., 11_...,
-# 12_... y mcp_calculator.py). Los copia a $INSTALL_DIR/scripts, los ejecuta en orden y deja todo como
+# 12_... y mcp_calculator.py). Los copia a $IA_DIR/scripts, los ejecuta en orden y deja todo como
 # servicios systemd.
+#
+# Estructura (todo cuelga de $IA_DIR, por defecto ~/IA):
+#   $IA_DIR/llama.cpp/        motor compilado (solo CPU)
+#   $IA_DIR/Modelos/maple/    modelo Maple-Preview (.gguf)
+#   $IA_DIR/MCP/calculator/   MCP calculadora (+ venv)
+#   $IA_DIR/MCP/wikipedia/    Kiwix: ZIM, CLI de búsqueda y MCP Wikipedia (+ venv)
+#   $IA_DIR/MCP/man/          MCP de man pages (+ venv)
+#   $IA_DIR/scripts/          copia de estos scripts
 #
 # Uso:
 #   ./install.sh                       # instala todo (pide confirmación)
@@ -15,10 +23,11 @@
 #   ./install.sh --dry-run             # solo muestra el plan
 #   ./install.sh --status              # estado de servicios y puertos
 #   ./install.sh --uninstall           # para y elimina los servicios (conserva datos)
-#   ./install.sh --uninstall --purge   # además borra INSTALL_DIR (¡modelo, ZIM, compilación!)
+#   ./install.sh --uninstall --purge   # además borra llama.cpp, maple, MCP y scripts de $IA_DIR (¡modelo, ZIM!)
+#                                      (el resto de lo que tengas en $IA_DIR no se toca)
 #
 # Variables opcionales:
-#   INSTALL_DIR=~/maple
+#   IA_DIR=~/IA            (también --ia-dir RUTA)
 #   MAPLE_PORT=10000  CALC_PORT=10001  KIWIX_PORT=10002  WIKI_MCP_PORT=10003  MAN_MCP_PORT=10004
 #   BIND_ADDR=127.0.0.1   (dónde escuchan los MCP de Wikipedia y man)    ALLOW_HELP_EXEC=0|1
 #   ENGINE, LLAMA_REF, VARIANT, THREADS, CTX, MAXTOK, REASONING_FORMAT, WIKI_LANG  (se pasan a los scripts)
@@ -38,7 +47,7 @@ WIKI_MCP_PORT="${WIKI_MCP_PORT:-10003}"
 MAN_MCP_PORT="${MAN_MCP_PORT:-10004}"
 unset MCP_PORT PORT   # nombres ambiguos: se fijan por componente más abajo
 
-INSTALL_DIR="${INSTALL_DIR:-$HOME/maple}"
+IA_DIR="${IA_DIR:-$HOME/IA}"
 WIKI_LANG="${WIKI_LANG:-en}"
 RUN_USER="${USER:-$(id -un)}"
 
@@ -51,7 +60,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --only)         ONLY="${2:?Falta la lista de componentes}"; shift 2 ;;
     --lang)         WIKI_LANG="${2:?Falta el idioma}"; shift 2 ;;
-    --install-dir)  INSTALL_DIR="${2:?Falta la carpeta}"; shift 2 ;;
+    --ia-dir|--install-dir)  IA_DIR="${2:?Falta la carpeta}"; shift 2 ;;
     --no-services)  SERVICES=0; shift ;;
     --no-downloads) DOWNLOADS=0; shift ;;
     -y|--yes)       ASSUME_YES=1; shift ;;
@@ -64,10 +73,14 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-INSTALL_DIR="$(realpath -m "$INSTALL_DIR")"
-SCRIPTS_DIR="$INSTALL_DIR/scripts"
-VENV_CALC="$INSTALL_DIR/mcp-venv"
-export INSTALL_DIR WIKI_LANG
+IA_DIR="$(realpath -m "$IA_DIR")"
+LLAMA_DIR="$IA_DIR/llama.cpp"
+MAPLE_DIR="$IA_DIR/Modelos/maple"
+MCP_DIR="$IA_DIR/MCP"
+CALC_DIR="$MCP_DIR/calculator"
+SCRIPTS_DIR="$IA_DIR/scripts"
+VENV_CALC="$CALC_DIR/venv"
+export IA_DIR WIKI_LANG
 
 declare -A WANT=([maple]=0 [calc]=0 [wiki]=0 [man]=0)
 IFS=',' read -ra _items <<<"$ONLY"
@@ -134,12 +147,27 @@ do_uninstall() {
   sudo systemctl daemon-reload
   echo "✅ Servicios eliminados."
   if [[ $PURGE == 1 ]]; then
-    [[ -n "$INSTALL_DIR" && "$INSTALL_DIR" != "/" && "$INSTALL_DIR" != "$HOME" ]] || die "INSTALL_DIR no es seguro para borrar: '$INSTALL_DIR'"
-    [[ -e "$INSTALL_DIR/.installed-by-install.sh" || -d "$INSTALL_DIR/llama.cpp" ]] || die "$INSTALL_DIR no parece una instalación de esta pila; no lo borro."
-    echo "Se borrará $INSTALL_DIR ($(du -sh "$INSTALL_DIR" 2>/dev/null | cut -f1)): modelo, ZIM, compilación, venvs."
-    confirm "¿Borrar de verdad?" && { rm -rf "$INSTALL_DIR"; echo "✅ Borrado $INSTALL_DIR"; }
+    [[ -n "$IA_DIR" && "$IA_DIR" != "/" && "$IA_DIR" != "$HOME" ]] || die "IA_DIR no es seguro para borrar: '$IA_DIR'"
+    [[ -e "$IA_DIR/.installed-by-install.sh" || -d "$LLAMA_DIR" ]] || die "$IA_DIR no parece una instalación de esta pila; no lo borro."
+    # $IA_DIR puede contener otras cosas tuyas: solo se borra lo que instala esta pila
+    local targets=() t
+    for t in "$LLAMA_DIR" "$MAPLE_DIR" "$MCP_DIR" "$SCRIPTS_DIR" "$IA_DIR/engine-commit.txt" "$IA_DIR/.installed-by-install.sh"; do
+      if [[ -e "$t" ]]; then targets+=("$t"); fi
+    done
+    if [[ ${#targets[@]} -eq 0 ]]; then
+      echo "No hay nada de esta pila que borrar en $IA_DIR."
+      return 0
+    fi
+    echo "Se borrará (modelo, ZIM, compilación, venvs):"
+    du -sh "${targets[@]}" 2>/dev/null | sed 's/^/  /' || true
+    echo "El resto de $IA_DIR no se toca."
+    if confirm "¿Borrar de verdad?"; then
+      rm -rf "${targets[@]}"
+      rmdir "$IA_DIR/Modelos" "$IA_DIR" 2>/dev/null || true     # solo si han quedado vacías (Modelos puede tener otros modelos tuyos)
+      echo "✅ Borrado"
+    fi
   else
-    echo "Los datos siguen en $INSTALL_DIR (usa --purge para borrarlos)."
+    echo "Los datos siguen en $IA_DIR (usa --purge para borrarlos)."
   fi
 }
 
@@ -174,7 +202,10 @@ yn() { [[ "$1" == 1 ]] && echo sí || echo no; }
 echo "======================================================"
 echo " Instalador de la pila Maple local"
 echo "======================================================"
-echo " Carpeta:           $INSTALL_DIR"
+echo " Carpeta base:      $IA_DIR"
+echo "   llama.cpp:       $LLAMA_DIR"
+echo "   modelo Maple:    $MAPLE_DIR"
+echo "   servidores MCP:  $MCP_DIR/{calculator,wikipedia,man}"
 echo " Componentes:       $(for c in maple calc wiki man; do want $c && printf '%s ' "$c"; done)"
 want maple && echo " Maple (llama.cpp): puerto $MAPLE_PORT      (compila ~5-15 min, modelo ~5,5 GiB)"
 want calc  && echo " MCP calculadora:   puerto $CALC_PORT"
@@ -186,11 +217,11 @@ echo "======================================================"
 
 [[ $EUID -ne 0 ]] || die "No ejecutes el instalador como root; hazlo como usuario normal (usa sudo internamente)."
 
-mkdir -p "$INSTALL_DIR"
+mkdir -p "$IA_DIR"     # $HOME/IA
 need_gb=0; want maple && need_gb=$((need_gb + 8)); want wiki && [[ $DOWNLOADS == 1 ]] && need_gb=$((need_gb + 6))
-avail_gb=$(( $(df -Pk "$INSTALL_DIR" | awk 'NR==2 {print $4}') / 1024 / 1024 ))
+avail_gb=$(( $(df -Pk "$IA_DIR" | awk 'NR==2 {print $4}') / 1024 / 1024 ))
 if (( avail_gb < need_gb )); then
-  echo "AVISO: hay ~${avail_gb} GiB libres en $INSTALL_DIR y se estiman ~${need_gb} GiB necesarios."
+  echo "AVISO: hay ~${avail_gb} GiB libres en $IA_DIR y se estiman ~${need_gb} GiB necesarios."
 fi
 confirm "¿Instalar?" || { echo "Cancelado."; exit 0; }
 
@@ -212,15 +243,23 @@ step_base() {
 }
 
 step_scripts() {
-  mkdir -p "$SCRIPTS_DIR"
-  touch "$INSTALL_DIR/.installed-by-install.sh"
-  [[ "$HERE" -ef "$SCRIPTS_DIR" ]] && return 0
+  mkdir -p "$SCRIPTS_DIR" "$MCP_DIR"
+  touch "$IA_DIR/.installed-by-install.sh"
   local f
-  for f in 1_install_maple_engine.sh 2_download_maple.sh 3_server_maple.sh 4_run_maple_cli.sh \
-           5_run_mcp_calculator.sh 10_wikipedia.sh 11_wikipedia_server.sh 12_man_server.sh mcp_calculator.py; do
-    if [[ -f "$HERE/$f" ]]; then install -m 755 "$HERE/$f" "$SCRIPTS_DIR/$f"; fi
-  done
-  echo "Scripts copiados a $SCRIPTS_DIR"
+  # El servidor MCP de la calculadora vive en su propia carpeta, junto a su venv
+  if want calc; then
+    mkdir -p "$CALC_DIR"
+    if [[ -f "$HERE/mcp_calculator.py" && ! "$HERE/mcp_calculator.py" -ef "$CALC_DIR/mcp_calculator.py" ]]; then
+      install -m 755 "$HERE/mcp_calculator.py" "$CALC_DIR/mcp_calculator.py"
+    fi
+  fi
+  if [[ ! "$HERE" -ef "$SCRIPTS_DIR" ]]; then
+    for f in 1_install_maple_engine.sh 2_download_maple.sh 3_server_maple.sh 4_run_maple_cli.sh \
+             5_run_mcp_calculator.sh 10_wikipedia.sh 11_wikipedia_server.sh 12_man_server.sh; do
+      if [[ -f "$HERE/$f" ]]; then install -m 755 "$HERE/$f" "$SCRIPTS_DIR/$f"; fi
+    done
+    echo "Scripts copiados a $SCRIPTS_DIR"
+  fi
 }
 
 # Los scripts 6 y 7 (kiwix.service / kiwix-mcp.service) están obsoletos y chocan con los puertos nuevos
@@ -256,7 +295,7 @@ After=network.target
 [Service]
 Type=simple
 User=$RUN_USER
-Environment=INSTALL_DIR=$INSTALL_DIR
+Environment=IA_DIR=$IA_DIR
 Environment=PORT=$MAPLE_PORT
 ${envs}ExecStart=$SCRIPTS_DIR/3_server_maple.sh
 Restart=on-failure
@@ -272,6 +311,7 @@ UNIT
 }
 
 step_calc() {
+  mkdir -p "$CALC_DIR"
   [[ -x "$VENV_CALC/bin/python" ]] || python3 -m venv "$VENV_CALC"
   "$VENV_CALC/bin/pip" install --quiet --upgrade pip
   "$VENV_CALC/bin/pip" install --quiet "mcp<2"      # la v2 cambió la API
@@ -290,7 +330,7 @@ Type=simple
 User=$RUN_USER
 Environment=MCP_HOST=127.0.0.1
 Environment=MCP_PORT=$CALC_PORT
-ExecStart=$VENV_CALC/bin/python $SCRIPTS_DIR/mcp_calculator.py
+ExecStart=$VENV_CALC/bin/python $CALC_DIR/mcp_calculator.py
 Restart=always
 RestartSec=5
 NoNewPrivileges=true
@@ -355,7 +395,8 @@ want calc  && echo "   MCP calculadora:     http://127.0.0.1:$CALC_PORT/mcp"
 want wiki  && echo "   MCP Wikipedia:       http://127.0.0.1:$WIKI_MCP_PORT/mcp"
 want man   && echo "   MCP man:             http://127.0.0.1:$MAN_MCP_PORT/mcp"
 echo
-echo " Scripts en: $SCRIPTS_DIR     Estado: $0 --status     Quitar: $0 --uninstall"
+echo " Todo en: $IA_DIR   (scripts: $SCRIPTS_DIR   MCP: $MCP_DIR)"
+echo " Estado: $0 --status     Quitar: $0 --uninstall"
 echo " Chat en terminal: $SCRIPTS_DIR/4_run_maple_cli.sh"
 echo "======================================================"
 if [[ ${#FAILED[@]} -gt 0 ]]; then

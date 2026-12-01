@@ -11,8 +11,8 @@ if [[ $EUID -eq 0 ]]; then
    exit 1
 fi
 
-# --- CONFIGURACIÓN DE RUTAS DENTRO DE ~/.local/ ---
-INSTALL_DIR="$HOME/.local/share/kiwix-mcp"
+# --- CONFIGURACIÓN DE RUTAS DENTRO DE $HOME/IA/MCP ---
+INSTALL_DIR="${IA_DIR:-$HOME/IA}/MCP/kiwix-mcp"
 VENV_DIR="$INSTALL_DIR/.venv"
 SERVICE_NAME="kiwix-mcp.service"
 
@@ -24,7 +24,6 @@ echo "🚀 Instalando Kiwix MCP Server en $INSTALL_DIR..."
 preparar_entorno() {
     echo "1/4: Creando directorios y venv Python..."
     mkdir -p "$INSTALL_DIR"
-    mkdir -p "$HOME/.local/bin"
 
     if [ ! -d "$VENV_DIR" ]; then
         python3 -m venv "$VENV_DIR"

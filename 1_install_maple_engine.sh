@@ -2,15 +2,15 @@
 # 1/5 - Instala dependencias y compila llama.cpp (solo CPU) para ejecutar Maple-Preview.
 # Probado en: Debian 12, x86_64 con AVX2 (Intel i5-8350U). No hace falta clang: basta gcc.
 #
-# Todo queda dentro de INSTALL_DIR (por defecto ~/maple); no se toca nada fuera de ahí,
+# llama.cpp se compila en $IA_DIR/llama.cpp (por defecto ~/IA/llama.cpp); no se toca nada fuera de ahí,
 # salvo los paquetes del sistema que instala apt.
 # Al volver a ejecutarlo se actualiza llama.cpp a la última versión (o a LLAMA_REF); cualquier
-# cambio manual dentro de INSTALL_DIR/llama.cpp se descarta. LLAMA_REF exige el SHA COMPLETO.
+# cambio manual dentro de IA_DIR/llama.cpp se descarta. LLAMA_REF exige el SHA COMPLETO.
 #
 # Uso:   ./1_install_maple_engine.sh
 #
 # Variables opcionales:
-#   INSTALL_DIR=~/maple    carpeta de instalación
+#   IA_DIR=~/IA            carpeta base (se crea si no existe); llama.cpp queda en $IA_DIR/llama.cpp
 #   ENGINE=upstream        llama.cpp oficial (por defecto). La arquitectura "maple" ya está integrada.
 #   ENGINE=deepgrove       fork de DeepGrove (rama main). Solo si tu llama.cpp oficial no soporta maple.
 #   LLAMA_REF=<ref>        fijar una versión: SHA completo, etiqueta o rama (por defecto, la última)
@@ -19,11 +19,11 @@
 #   ALLOW_ROOT=1           permitir ejecutarlo como root (contenedores); entonces no se usa sudo
 set -euo pipefail
 
-INSTALL_DIR="${INSTALL_DIR:-$HOME/maple}"
+IA_DIR="${IA_DIR:-$HOME/IA}"
 ENGINE="${ENGINE:-upstream}"
 LLAMA_REF="${LLAMA_REF:-}"
 JOBS="${JOBS:-$(nproc)}"
-SRC_DIR="$INSTALL_DIR/llama.cpp"
+SRC_DIR="$IA_DIR/llama.cpp"
 
 case "$ENGINE" in
   upstream)  REPO="https://github.com/ggml-org/llama.cpp.git" ;;
@@ -68,14 +68,14 @@ for c in git cmake make g++ curl; do
 done
 
 # ---------------------------------------------------------------- código fuente
-mkdir -p "$INSTALL_DIR"
+mkdir -p "$IA_DIR"      # $HOME/IA
 if [[ -d "$SRC_DIR/.git" ]]; then
   CURRENT="$(git -C "$SRC_DIR" remote get-url origin)"
   if [[ "$CURRENT" != "$REPO" ]]; then
     echo "Ya existe $SRC_DIR con otro origen:" >&2
     echo "  actual : $CURRENT" >&2
     echo "  pedido : $REPO" >&2
-    echo "Bórralo o usa otro INSTALL_DIR para cambiar de motor." >&2
+    echo "Bórralo o usa otro IA_DIR para cambiar de motor." >&2
     exit 1
   fi
   echo "==> Actualizando el código en $SRC_DIR ..."
@@ -128,11 +128,11 @@ for b in llama-cli llama-server llama-bench; do
     MISSING=1
   fi
 done
-echo "$COMMIT" > "$INSTALL_DIR/engine-commit.txt"
+echo "$COMMIT" > "$IA_DIR/engine-commit.txt"
 
 echo
 echo "Motor listo en: $SRC_DIR/build/bin/"
-echo "Commit compilado: $COMMIT   (guardado en $INSTALL_DIR/engine-commit.txt)"
+echo "Commit compilado: $COMMIT   (guardado en $IA_DIR/engine-commit.txt)"
 echo "(Nota: el número de 'build' que imprime llama.cpp sale como b1 en clones superficiales;"
 echo " el hash de arriba es la referencia fiable para reproducir esta versión con LLAMA_REF.)"
 (( MISSING == 0 )) || echo "Revisa los avisos de arriba antes de continuar."

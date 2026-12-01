@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 10 - Descarga la versión más reciente de Wikipedia sin imágenes (nopic)
-# para Kiwix / Maple local usando wget.
+# para Kiwix / Maple local usando wget. El ZIM queda en $IA_DIR/MCP/wikipedia/zim.
 #
 # Uso:
 #   ./10_wikipedia.sh                  # inglés (por defecto)
@@ -8,8 +8,9 @@
 #   RATE_LIMIT=5M ./10_wikipedia.sh    # limitar velocidad (vacío = máximo)
 set -euo pipefail
 
-INSTALL_DIR="${INSTALL_DIR:-$HOME/maple}"
-WIKI_DIR="$INSTALL_DIR/wikipedia"
+IA_DIR="${IA_DIR:-$HOME/IA}"
+WIKI_DIR="$IA_DIR/MCP/wikipedia"
+ZIM_DIR="$WIKI_DIR/zim"
 WIKI_LANG="${WIKI_LANG:-en}"
 RATE_LIMIT="${RATE_LIMIT:-}"
 BASE_URL="https://dumps.wikimedia.org/other/kiwix/zim/wikipedia/"
@@ -18,8 +19,8 @@ for cmd in curl wget; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "❌ Falta el comando '$cmd'." >&2; exit 1; }
 done
 
-echo "==> Preparando el directorio en $WIKI_DIR..."
-mkdir -p "$WIKI_DIR"
+echo "==> Preparando el directorio en $ZIM_DIR..."
+mkdir -p "$ZIM_DIR"
 
 echo "==> Obteniendo el listado de $BASE_URL ..."
 LISTING=$(curl -fsSL "$BASE_URL") || {
@@ -47,9 +48,17 @@ fi
 
 echo "✅ Archivo ZIM detectado: $LATEST_ZIM"
 
-DEST_FILE="$WIKI_DIR/$LATEST_ZIM"
+DEST_FILE="$ZIM_DIR/$LATEST_ZIM"
 PART_FILE="$DEST_FILE.part"
 DOWNLOAD_URL="$BASE_URL$LATEST_ZIM"
+
+# Instalación antigua (~/maple/wikipedia): se COPIA el ZIM en vez de volver a descargarlo
+LEGACY_ZIM="${LEGACY_WIKI_DIR:-$HOME/maple/wikipedia}/$LATEST_ZIM"
+if [ ! -f "$DEST_FILE" ] && [ -f "$LEGACY_ZIM" ]; then
+  echo "==> Encontrado en una instalación anterior: $LEGACY_ZIM"
+  echo "    Copiándolo a $DEST_FILE (el original no se borra; hazlo tú cuando quieras)..."
+  cp --sparse=auto "$LEGACY_ZIM" "$PART_FILE" && mv "$PART_FILE" "$DEST_FILE"
+fi
 
 if [ -f "$DEST_FILE" ]; then
   echo "✅ El archivo ya existe en: $DEST_FILE"

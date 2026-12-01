@@ -9,7 +9,7 @@ fi
 
 QUERY="$*"
 KIWIX_URL="${KIWIX_URL:-http://127.0.0.1:10002}"
-PYTHON="${WIKI_PYTHON:-/home/yo/maple/venv/bin/python}"
+PYTHON="${WIKI_PYTHON:-$HOME/IA/MCP/wikipedia/venv/bin/python}"
 MAX_WORDS="${MAX_WORDS:-2000}"
 CURL=(curl -fsS --max-time 15)
 

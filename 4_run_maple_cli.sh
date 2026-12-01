@@ -6,8 +6,8 @@
 # Argumentos extra se pasan tal cual a llama-cli.
 set -euo pipefail
 
-INSTALL_DIR="${INSTALL_DIR:-$HOME/maple}"
-BIN="$INSTALL_DIR/llama.cpp/build/bin/llama-cli"
+IA_DIR="${IA_DIR:-$HOME/IA}"
+BIN="$IA_DIR/llama.cpp/build/bin/llama-cli"
 THREADS="${THREADS:-4}"        
 CTX="${CTX:-32768}"            
 MAXTOK="${MAXTOK:-8192}"       
@@ -19,7 +19,7 @@ case "$VARIANT" in
   tq2_f16) FILE="maple-preview-TQ2_0-head-F16.gguf" ;;
   *) echo "VARIANT debe ser tq2, tq1 o tq2_f16" >&2; exit 1 ;;
 esac
-MODEL="$INSTALL_DIR/models/$FILE"
+MODEL="$IA_DIR/Modelos/maple/$FILE"
 
 [[ -x "$BIN" ]]   || { echo "No encuentro $BIN (ejecuta 1_install_maple_engine.sh primero)" >&2; exit 1; }
 [[ -s "$MODEL" ]] || { echo "No encuentro $MODEL (ejecuta el script de descarga del modelo primero)" >&2; exit 1; }

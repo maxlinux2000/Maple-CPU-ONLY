@@ -14,8 +14,8 @@
 # Argumentos extra se pasan tal cual a llama-server.
 set -euo pipefail
 
-INSTALL_DIR="${INSTALL_DIR:-$HOME/maple}"
-BIN="$INSTALL_DIR/llama.cpp/build/bin/llama-server"
+IA_DIR="${IA_DIR:-$HOME/IA}"
+BIN="$IA_DIR/llama.cpp/build/bin/llama-server"
 # Mapa de puertos: 10000 Maple · 10001 calculadora · 10002 Kiwix · 10003 MCP Wikipedia · 10004 MCP man
 PORT="${PORT:-10000}"
 THREADS="${THREADS:-4}"        # medido en un i5-8350U: 6 hilos casi no mejora a 4
@@ -29,7 +29,7 @@ case "$VARIANT" in
   tq2_f16) FILE="maple-preview-TQ2_0-head-F16.gguf" ;;
   *) echo "VARIANT debe ser tq2, tq1 o tq2_f16" >&2; exit 1 ;;
 esac
-MODEL="$INSTALL_DIR/models/$FILE"
+MODEL="$IA_DIR/Modelos/maple/$FILE"
 
 [[ -x "$BIN" ]]   || { echo "No encuentro $BIN" >&2; exit 1; }
 [[ -s "$MODEL" ]] || { echo "No encuentro $MODEL (ejecuta 2_download_maple.sh)" >&2; exit 1; }

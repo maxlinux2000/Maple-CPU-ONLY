@@ -12,11 +12,15 @@
 #   BIND_ADDR=0.0.0.0 ./11_wikipedia_server.sh  # exponer el MCP en la red local (con cuidado)
 #   KIWIX_BIND=0.0.0.0 ./11_wikipedia_server.sh # exponer también Kiwix (por defecto solo 127.0.0.1)
 #
+# Todo queda en $IA_DIR/MCP/wikipedia (ZIM, venv, CLI de búsqueda y servidor MCP).
+#
 # Ejecútalo como usuario normal (usa sudo internamente cuando hace falta).
 set -euo pipefail
 
-INSTALL_DIR="${INSTALL_DIR:-$HOME/maple}"
-WIKI_DIR="$INSTALL_DIR/wikipedia"
+IA_DIR="${IA_DIR:-$HOME/IA}"
+MCP_DIR="$IA_DIR/MCP"
+WIKI_DIR="$MCP_DIR/wikipedia"        # todo lo de Wikipedia/Kiwix cuelga de aquí
+ZIM_DIR="$WIKI_DIR/zim"
 WIKI_LANG="${WIKI_LANG:-en}"
 # Mapa de puertos: 10000 Maple · 10001 calculadora · 10002 Kiwix · 10003 MCP Wikipedia · 10004 MCP man
 KIWIX_PORT="${KIWIX_PORT:-10002}"
@@ -26,9 +30,9 @@ KIWIX_BIND="${KIWIX_BIND:-127.0.0.1}"   # dónde escucha Kiwix (solo lo consulta
 SERVICE_KIWIX="kiwix-wiki.service"
 SERVICE_MCP="wikipedia-mcp.service"
 RUN_USER="${USER:-$(id -un)}"
-VENV_DIR="$INSTALL_DIR/venv"
-CLIENT_SCRIPT="$INSTALL_DIR/buscar_wiki_${WIKI_LANG}.sh"
-MCP_SERVER_FILE="$INSTALL_DIR/wikipedia_mcp_server.py"
+VENV_DIR="$WIKI_DIR/venv"
+CLIENT_SCRIPT="$WIKI_DIR/buscar_wiki_${WIKI_LANG}.sh"
+MCP_SERVER_FILE="$WIKI_DIR/wikipedia_mcp_server.py"
 
 # Dirección con la que este script y el CLI alcanzan a los servicios (0.0.0.0 no es una dirección de destino)
 case "$KIWIX_BIND" in 0.0.0.0|::) KIWIX_HOST=127.0.0.1 ;; *) KIWIX_HOST="$KIWIX_BIND" ;; esac
@@ -44,7 +48,7 @@ echo "======================================================"
 [ "$(id -u)" -ne 0 ] || die "No ejecutes este script como root; hazlo como tu usuario (usa sudo internamente)."
 command -v apt-get >/dev/null 2>&1 || die "Este script necesita apt-get (Debian/Ubuntu)."
 
-mkdir -p "$INSTALL_DIR"
+mkdir -p "$WIKI_DIR" "$ZIM_DIR"
 
 # Puertos: paramos NUESTROS servicios y, si algo sigue ocupando el puerto, es de otro proceso
 [ "$KIWIX_PORT" != "$MCP_PORT" ] || die "KIWIX_PORT y MCP_PORT no pueden ser el mismo ($KIWIX_PORT)."
@@ -84,13 +88,13 @@ PYTHON_BIN="$VENV_DIR/bin/python"
 
 # 3. Localizar el ZIM más reciente (por versión, no por orden arbitrario)
 pick_zim() {
-  find "$WIKI_DIR" -maxdepth 1 -type f -name "$1" 2>/dev/null | sort -V | tail -n 1 || true
+  find "$ZIM_DIR" -maxdepth 1 -type f -name "$1" 2>/dev/null | sort -V | tail -n 1 || true
 }
 ZIM_FILE=$(pick_zim "wikipedia_${WIKI_LANG}_top_nopic_*.zim")
 if [ -z "$ZIM_FILE" ]; then
   ZIM_FILE=$(pick_zim "wikipedia_${WIKI_LANG}_*.zim")
 fi
-[ -n "$ZIM_FILE" ] || die "No hay ningún ZIM 'wikipedia_${WIKI_LANG}_*' en $WIKI_DIR. Ejecuta antes el script 10 (WIKI_LANG=$WIKI_LANG)."
+[ -n "$ZIM_FILE" ] || die "No hay ningún ZIM 'wikipedia_${WIKI_LANG}_*' en $ZIM_DIR. Ejecuta antes el script 10 (WIKI_LANG=$WIKI_LANG)."
 echo "✅ ZIM seleccionado: $ZIM_FILE"
 
 # 4. Servicio systemd para Kiwix

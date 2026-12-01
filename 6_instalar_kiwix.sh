@@ -12,7 +12,7 @@ if [[ $EUID -eq 0 ]]; then
 fi
 
 # --- CONFIGURACIÓN DE RUTAS Y PUERTOS ---
-KIWIX_DIR="$HOME/kiwix_data"
+KIWIX_DIR="${IA_DIR:-$HOME/IA}/MCP/kiwix"
 ZIM_DIR="$KIWIX_DIR/zim"
 KIWIX_PORT=10000
 

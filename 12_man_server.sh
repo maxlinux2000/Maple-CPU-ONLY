@@ -2,6 +2,7 @@
 # 12 - Configura el servidor MCP de manuales de Linux y ayuda CLI (puerto 10004)
 #
 # No depende de ningún otro servicio: solo de man-db y de los comandos instalados en el sistema.
+# Todo queda en $IA_DIR/MCP/man (venv, CLI de consulta y servidor MCP).
 #
 # Uso:
 #   ./12_man_server.sh                       # solo escucha en 127.0.0.1
@@ -11,16 +12,17 @@
 # Ejecútalo como usuario normal (usa sudo internamente cuando hace falta).
 set -euo pipefail
 
-INSTALL_DIR="${INSTALL_DIR:-$HOME/maple}"
+IA_DIR="${IA_DIR:-$HOME/IA}"
 # Mapa de puertos: 10000 Maple · 10001 calculadora · 10002 Kiwix · 10003 MCP Wikipedia · 10004 MCP man
 MCP_PORT="${MCP_PORT:-10004}"
 BIND_ADDR="${BIND_ADDR:-127.0.0.1}"
 ALLOW_HELP_EXEC="${ALLOW_HELP_EXEC:-1}"
 SERVICE_NAME="man-mcp.service"
 RUN_USER="${USER:-$(id -un)}"
-VENV_DIR="$INSTALL_DIR/venv"
-CLI_SCRIPT="$INSTALL_DIR/buscar_man.sh"
-MCP_SERVER_FILE="$INSTALL_DIR/man_mcp_server.py"
+MAN_DIR="$IA_DIR/MCP/man"              # todo lo del MCP de man cuelga de aquí
+VENV_DIR="$MAN_DIR/venv"
+CLI_SCRIPT="$MAN_DIR/buscar_man.sh"
+MCP_SERVER_FILE="$MAN_DIR/man_mcp_server.py"
 
 case "$BIND_ADDR" in 0.0.0.0|::) MCP_HOST_CHECK=127.0.0.1 ;; *) MCP_HOST_CHECK="$BIND_ADDR" ;; esac
 
@@ -33,7 +35,7 @@ echo "======================================================"
 [ "$(id -u)" -ne 0 ] || die "No ejecutes este script como root; hazlo como tu usuario (usa sudo internamente)."
 command -v apt-get >/dev/null 2>&1 || die "Este script necesita apt-get (Debian/Ubuntu)."
 
-mkdir -p "$INSTALL_DIR"
+mkdir -p "$MAN_DIR"
 
 # Puerto: paramos NUESTRO servicio y, si algo sigue ocupándolo, es de otro proceso
 sudo systemctl stop "$SERVICE_NAME" 2>/dev/null || true
@@ -59,7 +61,7 @@ else
   echo "✅ Todas las herramientas del sistema están presentes."
 fi
 
-# 2. Entorno virtual (compartido con el script 11; no depende de que se haya ejecutado antes)
+# 2. Entorno virtual propio de este servidor ($MAN_DIR/venv)
 echo "==> Preparando entorno virtual en $VENV_DIR..."
 [ -x "$VENV_DIR/bin/python" ] || python3 -m venv "$VENV_DIR"
 "$VENV_DIR/bin/pip" install --quiet --upgrade pip

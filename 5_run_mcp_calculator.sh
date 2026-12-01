@@ -3,19 +3,23 @@
 # Crea un entorno virtual aparte la primera vez (no toca el Python del sistema).
 #
 # Endpoint MCP:  http://127.0.0.1:10001/mcp
-# Variables opcionales:  MCP_PORT=10001  MCP_HOST=127.0.0.1  INSTALL_DIR=~/maple
+# Variables opcionales:  MCP_PORT=10001  MCP_HOST=127.0.0.1  IA_DIR=~/IA
 #
 # En Page Assist: Ajustes -> MCP -> añadir servidor -> URL http://127.0.0.1:10001/mcp (sin auth)
 set -euo pipefail
 
-INSTALL_DIR="${INSTALL_DIR:-$HOME/maple}"
-VENV="$INSTALL_DIR/mcp-venv"
+IA_DIR="${IA_DIR:-$HOME/IA}"
+CALC_DIR="$IA_DIR/MCP/calculator"
+VENV="$CALC_DIR/venv"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export MCP_HOST="${MCP_HOST:-127.0.0.1}"
 export MCP_PORT="${MCP_PORT:-10001}"
 
 command -v python3 >/dev/null || { echo "Falta python3 (sudo apt install python3)" >&2; exit 1; }
-[[ -f "$HERE/mcp_calculator.py" ]] || { echo "No encuentro mcp_calculator.py junto a este script" >&2; exit 1; }
+# mcp_calculator.py: primero la copia instalada en $CALC_DIR; si no, la que haya junto a este script
+SERVER="$CALC_DIR/mcp_calculator.py"
+[[ -f "$SERVER" ]] || SERVER="$HERE/mcp_calculator.py"
+[[ -f "$SERVER" ]] || { echo "No encuentro mcp_calculator.py ni en $CALC_DIR ni junto a este script" >&2; exit 1; }
 
 # Puerto libre
 if command -v ss >/dev/null && ss -ltnH "sport = :$MCP_PORT" | grep -q .; then
@@ -41,4 +45,4 @@ if ! "$VENV/bin/python" -c "import mcp, uvicorn, starlette" 2>/dev/null; then
   "$VENV/bin/pip" install --quiet "mcp<2"
 fi
 
-exec "$VENV/bin/python" "$HERE/mcp_calculator.py"
+exec "$VENV/bin/python" "$SERVER"
