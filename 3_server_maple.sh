@@ -1,35 +1,32 @@
 #!/usr/bin/env bash
-# 3 - Servidor OpenAI-compatible con Maple-Preview 20B-A1B (para Page Assist u otros clientes).
-# Endpoint:  http://127.0.0.1:10000/v1    Modelo: maple-preview
+# 3 - Servidor OpenAI-compatible con Maple-Preview (para Page Assist u otros clientes).
+# Endpoint:  http://127.0.0.1:<port>/v1    Modelo: maple-preview
 #
-# NOTA: Maple SIEMPRE razona (su plantilla no tiene interruptor de "thinking"), así que
-# este script no pasa ningún flag para apagarlo.
+# Toda la configuración vive en maple_config.json (cargada por maple_load_config.sh).
+# Variables de entorno tienen prioridad sobre el JSON.
+#
+# NOTA: Maple SIEMPRE razona (su plantilla no tiene interruptor de "thinking").
 #
 # Variables opcionales:
-#   PORT=10000  THREADS=4  CTX=16384  MAXTOK=8192  VARIANT=tq2|tq1|tq2_f16
-#   REASONING_FORMAT=none|auto|deepseek   (por defecto: el del servidor)
-#       Por defecto llama-server manda el razonamiento en un campo aparte (reasoning_content).
-#       Con REASONING_FORMAT=none queda dentro del texto como <think>...</think>.
-#       Si las herramientas MCP fallan con "none", vuelve al valor por defecto.
+#   PORT  THREADS  CTX  MAXTOK  VARIANT  TEMP  TOP_P  TOP_K  MIN_P
+#   REASONING_FORMAT=none|auto|deepseek
+#   IA_DIR  CONFIG
 # Argumentos extra se pasan tal cual a llama-server.
 set -euo pipefail
 
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IA_DIR="${IA_DIR:-$HOME/IA}"
-BIN="$IA_DIR/llama.cpp/build/bin/llama-server"
-# Mapa de puertos: 10000 Maple · 10001 calculadora · 10002 Kiwix · 10003 MCP Wikipedia · 10004 MCP man
-PORT="${PORT:-10000}"
-THREADS="${THREADS:-4}"        # medido en un i5-8350U: 6 hilos casi no mejora a 4
-CTX="${CTX:-32768}"            # la caché KV es pequeña (atención de ventana); medido ~5,8 GiB de RAM en total
-MAXTOK="${MAXTOK:-8192}"       # tope por respuesta si el cliente no envía max_tokens (corta bucles de razonamiento)
-VARIANT="${VARIANT:-tq2}"
 
-case "$VARIANT" in
-  tq2)     FILE="maple-preview-TQ2_0-head-Q4_K.gguf" ;;
-  tq1)     FILE="maple-preview-TQ1_0-head-Q4_K.gguf" ;;
-  tq2_f16) FILE="maple-preview-TQ2_0-head-F16.gguf" ;;
-  *) echo "VARIANT debe ser tq2, tq1 o tq2_f16" >&2; exit 1 ;;
-esac
-MODEL="$IA_DIR/Modelos/maple/$FILE"
+# shellcheck source=maple_load_config.sh
+source "$HERE/maple_load_config.sh"
+
+maple_apply_env_overrides
+maple_paths
+
+maple_require_variant "$VARIANT"
+read -r FILE _min < <(resolve_model_file "$VARIANT")
+MODEL="$MAPLE_MODEL_DIR/$FILE"
+BIN="$MAPLE_BIN"
 
 [[ -x "$BIN" ]]   || { echo "No encuentro $BIN" >&2; exit 1; }
 [[ -s "$MODEL" ]] || { echo "No encuentro $MODEL (ejecuta 2_download_maple.sh)" >&2; exit 1; }
@@ -37,32 +34,40 @@ MODEL="$IA_DIR/Modelos/maple/$FILE"
 HELP="$("$BIN" --help 2>&1 || true)"
 has_flag() { grep -qF -- "$1" <<<"$HELP"; }
 
-# Muestreo: 0.6 / 0.95 / 20 son los valores por defecto de un envoltorio de la comunidad;
-# la ficha del modelo no publica una configuración oficial.
-ARGS=(-m "$MODEL" -t "$THREADS" -c "$CTX" --host 127.0.0.1 --port "$PORT"
-      --alias maple-preview
-      -np 1
+# -----------------------------------------------------------------------
+# Argumentos de llama-server
+# -----------------------------------------------------------------------
+ARGS=(-m "$MODEL" -t "$THREADS" -c "$CTX" --host "$HOST" --port "$PORT"
+      --alias "$ALIAS"
+      -np "$NP"
       -n "$MAXTOK"
-      --temp 0.6 --top-p 0.95 --top-k 20)
+      --temp "$TEMP" --top-p "$TOP_P")
 
-# Necesario para la plantilla de chat y las llamadas a herramientas (MCP)
-has_flag "--jinja" && ARGS+=(--jinja)
+[[ -n "${TOP_K:-}" && "$TOP_K" != "null" ]] && ARGS+=(--top-k "$TOP_K")
+[[ -n "${MIN_P:-}" && "$MIN_P" != "null" ]] && ARGS+=(--min-p "$MIN_P")
 
-# Reutiliza la caché del prompt entre turnos
-has_flag "--cache-reuse" && ARGS+=(--cache-reuse 256)
+if [[ "${CFG_JINJA:-true}" == "true" ]] && has_flag "--jinja"; then
+  ARGS+=(--jinja)
+fi
 
-if [[ -n "${REASONING_FORMAT:-}" ]]; then
+if [[ -n "${CFG_CACHE_REUSE:-}" && "$CFG_CACHE_REUSE" != "null" ]] && has_flag "--cache-reuse"; then
+  ARGS+=(--cache-reuse "$CFG_CACHE_REUSE")
+fi
+
+if [[ -n "${REASONING_FORMAT:-}" && "$REASONING_FORMAT" != "null" ]]; then
   has_flag "--reasoning-format" && ARGS+=(--reasoning-format "$REASONING_FORMAT")
 fi
 
-# Comprobar que el puerto está libre
+# Puerto libre
 if command -v ss >/dev/null && ss -ltnH "sport = :$PORT" | grep -q .; then
   echo "El puerto $PORT ya está en uso:" >&2
   ss -ltnp "sport = :$PORT" >&2 || true
-  echo "¿Sigue en marcha el servidor de maple u otro parecido? Páralo, o usa otro puerto:  PORT=10010 $0" >&2
+  echo "¿Sigue en marcha el servidor de maple? Páralo, o usa otro puerto:  PORT=10010 $0" >&2
   exit 1
 fi
 
-echo "Servidor en http://127.0.0.1:$PORT/v1  (modelo: maple-preview)"
-echo "También tiene web propia en http://127.0.0.1:$PORT"
+echo "Servidor en http://${HOST}:${PORT}/v1  (modelo: $ALIAS)"
+echo "Config: $MAPLE_CONFIG_FILE"
+echo "  variant=$VARIANT  temp=$TEMP  top_p=$TOP_P  threads=$THREADS  ctx=$CTX  max_tokens=$MAXTOK"
+echo "También tiene web propia en http://${HOST}:${PORT}"
 exec "$BIN" "${ARGS[@]}" "$@"

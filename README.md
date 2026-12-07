@@ -1,102 +1,175 @@
-# 🍁 Maple CPU-ONLY: Motor de IA Local para Linux
+# 🍁 Maple AI — Instalador local (solo motor de IA)
 
-[![Idioma: Español](https://img.shields.io/badge/Idioma-Español-red.svg)](#) 
-[![Switch to English](https://img.shields.io/badge/English-🇺🇸%20🇬🇧-blue.svg)](README_EN.md)
+Instalador **independiente** del motor de IA local **Maple-Preview** para Linux (Debian/Ubuntu y derivados).
 
-[Español 🇪🇸](README.md) | [English 🇬🇧](README_EN.md)
-
-**Maple CPU-ONLY** es una colección de scripts automatizados diseñados para simplificar al máximo la instalación del modelo de IA **Maple-preview** junto con un ecosistema de servidores **MCP (Model Context Protocol)** en sistemas Debian y derivados.
-
-Junto con **Page Assist** (el famoso plugin para Firefox y Chrome), obtendrás una estación de trabajo de IA local sumamente rápida, privada y **sin alucinaciones**, todo ello **sin necesidad de tarjetas gráficas NVIDIA**. El motor está compilado específicamente para funcionar al máximo rendimiento usando únicamente la CPU.
+Este paquete **no incluye** los servidores MCP (calculadora, Wikipedia, man pages).  
+Esos se instalan por separado.
 
 ---
 
-## ⚡ Características Principales y Requisitos
+## Qué instala
 
-- **Sin necesidad de GPU:** Compilado y optimizado exclusivamente para ejecución por CPU mediante `llama.cpp`.
-- **Rendimiento Ultrarrápido:** Funciona con fluidez en equipos convencionales de gama media.
-- **Precisión Total (Sin Alucinaciones):** Integra servidores de herramientas locales (MCP) que la IA consulta en tiempo real en lugar de adivinar o inventar información.
+| Componente | Descripción |
+|------------|-------------|
+| **llama.cpp** | Motor de inferencia compilado solo para CPU (sin GPU) |
+| **Maple-Preview** | Modelo GGUF (~5–6 GiB según variante) |
+| **maple-server** | Servicio systemd con API compatible OpenAI |
 
-### 💻 Requisitos del Sistema
-- **Sistema Operativo:** Debian 12 / Debian 13 (o distribuciones derivadas como Ubuntu o Linux Mint). *Probado con éxito en Debian 12 y 13.*
-- **Procesador (CPU):** Intel Core i5 de 8ª generación en adelante (o equivalente AMD Ryzen).
-- **Memoria RAM:** 16 GB de RAM (admite DDR4).
-- **Espacio en Disco:** Aproximadamente 10 GB libres.
-
----
-
-## 🛠️ Servidores MCP Incluidos (Model Context Protocol)
-
-Para prevenir errores de cálculo y alucinaciones en el modelo, el instalador configura 3 (próximamente 4) servidores MCP útiles que Page Assist puede invocar automáticamente:
-
-1. **📚 Wikipedia Local MCP:** Descarga una versión ligera y comprimida de Wikipedia en local. La IA realiza consultas de manera autónoma para verificar datos reales antes de responder.
-2. **🧮 Calculadora de 60 Dígitos MCP:** Un motor matemático de alta precisión (hasta 60 dígitos) para evitar cualquier tipo de error de cálculo aritmético por parte de la IA.
-3. **🐧 Manuales de Linux (Man Pages) MCP:** Permite a la IA leer directamente los manuales de los comandos instalados en tu propio sistema Linux, garantizando sintaxis y parámetros exactos en la terminal.
-
----
-
-## 🚀 Guía de Instalación Rápida
-
-La instalación es prácticamente automática (a excepción de la configuración del plugin en el navegador).
-
-### 1. Clonar el Repositorio
-Abre tu terminal y clona el repositorio (o descarga y extrae el archivo ZIP):
-
-```bash
-git clone https://github.com/maxlinux2000/Maple-CPU-ONLY.git
-cd Maple-CPU-ONLY
+**Endpoint resultante:**
+```
+http://127.0.0.1:10000/v1
+Modelo: maple-preview
 ```
 
-### 2. Ejecutar el Instalador
-Lanza el script principal de instalación:
+Compatible con **Page Assist**, Continue, Open WebUI, Cursor, etc.
+
+---
+
+## Requisitos
+
+- Debian 12 / 13, Ubuntu o Linux Mint
+- CPU con AVX2 recomendada (Intel Core i5 8ª gen+ o AMD Ryzen equivalente)
+- 16 GB de RAM recomendados (mínimo ~8 GB)
+- ~10 GB de disco libre
+- `sudo` y `apt-get`
+
+---
+
+## Instalación rápida
 
 ```bash
-bash install.sh
+# 1. Entra en esta carpeta
+cd maple-ai-only
+
+# 2. Ejecuta el instalador (como usuario normal)
+./install_maple_ai.sh
 ```
 
-> **Nota:** El script solicitará tu contraseña de `sudo` para instalar las dependencias faltantes del sistema. Posteriormente creará la carpeta `~/IA`, compilará `llama.cpp`, descargará el modelo Maple, configurará los 3 servidores MCP y dejará todo organizado así:
+Opciones útiles:
+
+```bash
+./install_maple_ai.sh -y                  # sin preguntar
+./install_maple_ai.sh --no-services       # no crea servicio systemd
+./install_maple_ai.sh --no-downloads      # no descarga el modelo
+./install_maple_ai.sh --status            # ver estado
+./install_maple_ai.sh --uninstall         # quitar servicio
+./install_maple_ai.sh --uninstall --purge # quitar servicio + borrar modelo y llama.cpp
+```
+
+Variables de entorno opcionales:
+
+```bash
+IA_DIR=~/IA              # carpeta base (por defecto ~/IA)
+MAPLE_PORT=10000         # puerto de la API
+VARIANT=tq2              # tq2 | tq1 | tq2_f16 | tq1_f16
+THREADS=4                # hilos de CPU
+CTX=32768                # tamaño de contexto
+ENGINE=upstream          # o deepgrove
+```
+
+---
+
+## Scripts incluidos
+
+| Script | Función |
+|--------|---------|
+| `install_maple_ai.sh` | Instalador principal (recomendado) |
+| `maple_config.json` | Configuración del modelo y del servidor |
+| `maple_load_config.sh` | Cargador compartido del JSON (lo usan todos los scripts) |
+| `1_install_maple_engine.sh` | Compila llama.cpp (solo CPU) |
+| `2_download_maple.sh` | Descarga el modelo GGUF desde Hugging Face |
+| `3_server_maple.sh` | Lanza el servidor OpenAI-compatible |
+| `4_run_maple_cli.sh` | Chat interactivo en terminal |
+| `4_server_maple.sh` | Variante alternativa del servidor |
+
+---
+
+## Uso después de instalar
+
+### Como servicio (por defecto)
+```bash
+sudo systemctl status maple-server
+sudo systemctl restart maple-server
+```
+
+### A mano
+```bash
+~/IA/scripts/3_server_maple.sh
+# o
+PORT=10000 ~/IA/scripts/3_server_maple.sh
+```
+
+### Chat en terminal
+```bash
+~/IA/scripts/4_run_maple_cli.sh
+```
+
+### Page Assist / clientes
+- **Base URL:** `http://127.0.0.1:10000/v1`
+- **API Key:** cualquier valor (no se valida)
+- **Modelo:** `maple-preview`
+
+---
+
+## Estructura de carpetas tras la instalación
 
 ```
 ~/IA/
-├── llama.cpp/          # motor compilado (solo CPU)
-├── Modelos/
-│   └── maple/          # modelo Maple-Preview (.gguf)
-├── MCP/
-│   ├── calculator/     # MCP calculadora
-│   ├── wikipedia/      # Kiwix + ZIM + MCP Wikipedia
-│   └── man/            # MCP de manuales de Linux
-└── scripts/            # copia de los scripts de instalación
+├── llama.cpp/              # código y binarios compilados
+├── Modelos/maple/          # archivos .gguf del modelo
+├── scripts/                # copias de los scripts
+├── engine-commit.txt
+└── .installed-by-install.sh
 ```
 
-Puedes usar otra carpeta con `IA_DIR=/ruta bash install.sh` (o `--ia-dir /ruta`).
-Si ya tenías una instalación antigua en `~/maple`, el modelo y el ZIM se **copian** a la nueva ubicación en lugar de volver a descargarlos.
+---
+
 
 ---
 
-## 🌐 Configuración en el Navegador con Page Assist
+## Configuración del modelo (`maple_config.json`)
 
-Maple se utiliza de forma cómoda e intuitiva a través del navegador web utilizando la extensión **Page Assist**.
+**Un solo fichero** controla todo el paquete. Lo leen de forma uniforme:
 
-1. **Instala la extensión Page Assist:**
-   - [Page Assist en Chrome Web Store](https://chromewebstore.google.com/detail/page-assist-a-web-ui-for/jfgfiigpkhlkplamclnakgahicfffkgw)
-   - [Page Assist en Firefox Add-ons](https://addons.mozilla.org/es/firefox/addon/page-assist/)
+- `2_download_maple.sh` — qué variante descargar, URL y tamaños
+- `3_server_maple.sh` — puerto, hilos, contexto, muestreo, alias
+- `4_run_maple_cli.sh` — mismos parámetros para el chat en terminal
+- `4_server_maple.sh` — igual + opciones GPU
 
-2. **Configura Page Assist paso a paso:**
-   Sigue la guía visual de imágenes ubicada en la carpeta `images/` de la raíz del proyecto:
+El cargador compartido es `maple_load_config.sh`.
 
-   - **Paso 0:** Abre la configuración de Page Assist y apunta el endpoint/servidor de API a la dirección del motor Maple local.
-     ![Configuración Paso 0](images/0.png)
+Puedes editar el JSON y reiniciar el servicio sin tocar los scripts.
+Las variables de entorno (`PORT=`, `TEMP=`, `VARIANT=`, …) **tienen prioridad** sobre el JSON.
 
-   - **Paso 1:** Activa la integración de herramientas / MCP en el panel para habilitar el acceso a los servidores de Wikipedia, Calculadora y Manuales de Linux.
-     ![Configuración Paso 1](images/1.jpg)
+| Sección | Qué controla |
+|---------|----------------|
+| `model.variant` | Qué GGUF se carga (`tq2`, `tq1`, `tq2_f16`, `tq1_f16`) |
+| `server.port` | Puerto de la API (por defecto 10000) |
+| `runtime.threads` | Hilos de CPU |
+| `runtime.context_size` | Tamaño de contexto |
+| `runtime.max_tokens` | Tope de tokens por respuesta |
+| `sampling.temperature` | Temperatura (0.6 por defecto; DeepGrove recomienda 1.0) |
+| `sampling.top_p` / `top_k` | Muestreo |
 
-   - **Paso 2:** Abre un nuevo chat, selecciona el modelo Maple y comienza a interactuar directamente desde tu navegador.
-     ![Configuración Paso 2](images/2.jpg)
+Las variables de entorno (`PORT=`, `TEMP=`, `VARIANT=`, etc.) **tienen prioridad** sobre el JSON.
+
+Tras editar el JSON:
+```bash
+sudo systemctl restart maple-server
+```
+
+## Próximos pasos
+
+Los **3 servidores MCP** se instalarán con paquetes separados:
+
+1. **MCP Calculadora** (precisión 60 dígitos) — puerto 10001
+2. **MCP Wikipedia** (Kiwix + puente MCP) — puertos 10002 / 10003
+3. **MCP Man Pages** (manuales de Linux) — puerto 10004
 
 ---
 
-## 📄 Licencia y Enlaces
+## Notas
 
-- Repositorio Oficial: [https://github.com/maxlinux2000/Maple-CPU-ONLY.git](https://github.com/maxlinux2000/Maple-CPU-ONLY.git)
-- Motor de Inferencia: [llama.cpp](https://github.com/ggerganov/llama.cpp)
-- Interfaz web: [Page Assist](https://github.com/nomic-ai/page-assist)
+- Todo se ejecuta en **CPU**. No se necesita GPU NVIDIA.
+- Maple siempre razona (su plantilla no tiene interruptor de “thinking”).
+- El primer arranque puede tardar unos segundos mientras carga el modelo en RAM.

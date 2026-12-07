@@ -1,0 +1,83 @@
+{
+  "$schema_comment": "Configuración de Maple-Preview para llama-server / llama-cli. Edita este fichero y reinicia el servidor.",
+
+  "model": {
+    "alias": "maple-preview",
+    "variant": "tq2",
+    "variants": {
+      "tq2": {
+        "file": "maple-preview-TQ2_0-head-Q4_K.gguf",
+        "min_bytes": 5300000000,
+        "approx_size": "5.3 GiB",
+        "notes": "Recomendada. TQ2_0 + cabeza Q4_K. Buen equilibrio velocidad/calidad."
+      },
+      "tq2_f16": {
+        "file": "maple-preview-TQ2_0-head-F16.gguf",
+        "min_bytes": 6000000000,
+        "approx_size": "6.0 GiB",
+        "notes": "TQ2_0 + cabeza FP16. Más calidad en la cabeza, más RAM."
+      },
+      "tq1": {
+        "file": "maple-preview-TQ1_0-head-Q4_K.gguf",
+        "min_bytes": 4700000000,
+        "approx_size": "4.7 GiB",
+        "notes": "Más compacta. Algo más lenta según DeepGrove."
+      },
+      "tq1_f16": {
+        "file": "maple-preview-TQ1_0-head-F16.gguf",
+        "min_bytes": 5100000000,
+        "approx_size": "5.1 GiB",
+        "notes": "TQ1_0 + cabeza FP16."
+      }
+    },
+    "repo": "deepgrove/maple-preview-GGUF",
+    "download_base_url": "https://huggingface.co/deepgrove/maple-preview-GGUF/resolve/main"
+  },
+
+  "server": {
+    "host": "127.0.0.1",
+    "port": 10000,
+    "parallel_slots": 1,
+    "jinja": true,
+    "cache_reuse": 256,
+    "reasoning_format": null
+  },
+
+  "runtime": {
+    "threads": 4,
+    "context_size": 32768,
+    "max_tokens": 8192,
+    "device": "cpu",
+    "ngl": 99,
+    "n_cpu_moe": null
+  },
+
+  "sampling": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "top_k": 20,
+    "min_p": null,
+    "_notes": {
+      "temperature": "0.6 = valor usado en 3_server_maple.sh (comunidad). DeepGrove recomienda 1.0 en su README.",
+      "top_k": "Solo se pasa a llama-server si no es null.",
+      "min_p": "Opcional. Solo se pasa si no es null."
+    }
+  },
+
+  "paths": {
+    "ia_dir": null,
+    "model_dir_relative": "Modelos/maple",
+    "bin_relative": "llama.cpp/build/bin/llama-server",
+    "cli_bin_relative": "llama.cpp/build/bin/llama-cli"
+  },
+
+  "notes": [
+    "Maple SIEMPRE razona: su plantilla no tiene interruptor de thinking.",
+    "Con reasoning_format=null se usa el valor por defecto de llama-server (reasoning_content separado).",
+    "Con reasoning_format=\"none\" el razonamiento queda dentro del texto como <think>...</think>.",
+    "Si las herramientas MCP fallan con \"none\", vuelve a null / auto.",
+    "cache_reuse: Maple usa atención de ventana (SWA); en algunas builds el servidor lo desactiva con un aviso.",
+    "threads=4 medido en i5-8350U: 6 hilos casi no mejora respecto a 4.",
+    "context_size=32768: la caché KV es pequeña (atención de ventana); ~5.8 GiB RAM total con el modelo cargado."
+  ]
+}

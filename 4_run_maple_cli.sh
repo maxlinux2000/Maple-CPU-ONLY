@@ -1,46 +1,43 @@
 #!/usr/bin/env bash
-# 3 - Ejecuta Maple-Preview en modo chat interactivo desde la terminal usando llama-cli.
+# 4 - Chat interactivo con Maple-Preview (llama-cli).
 #
-# Variables opcionales:
-#   THREADS=4  CTX=16384  MAXTOK=8192  VARIANT=tq2|tq1|tq2_f16
-# Argumentos extra se pasan tal cual a llama-cli.
+# Lee configuración de maple_config.json.
+# Variables opcionales: THREADS CTX MAXTOK VARIANT TEMP TOP_P TOP_K IA_DIR CONFIG
 set -euo pipefail
 
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IA_DIR="${IA_DIR:-$HOME/IA}"
-BIN="$IA_DIR/llama.cpp/build/bin/llama-cli"
-THREADS="${THREADS:-4}"        
-CTX="${CTX:-32768}"            
-MAXTOK="${MAXTOK:-8192}"       
-VARIANT="${VARIANT:-tq2}"
 
-case "$VARIANT" in
-  tq2)     FILE="maple-preview-TQ2_0-head-Q4_K.gguf" ;;
-  tq1)     FILE="maple-preview-TQ1_0-head-Q4_K.gguf" ;;
-  tq2_f16) FILE="maple-preview-TQ2_0-head-F16.gguf" ;;
-  *) echo "VARIANT debe ser tq2, tq1 o tq2_f16" >&2; exit 1 ;;
-esac
-MODEL="$IA_DIR/Modelos/maple/$FILE"
+# shellcheck source=maple_load_config.sh
+source "$HERE/maple_load_config.sh"
+
+maple_apply_env_overrides
+maple_paths
+
+maple_require_variant "$VARIANT"
+read -r FILE _min < <(resolve_model_file "$VARIANT")
+MODEL="$MAPLE_MODEL_DIR/$FILE"
+BIN="$MAPLE_CLI_BIN"
 
 [[ -x "$BIN" ]]   || { echo "No encuentro $BIN (ejecuta 1_install_maple_engine.sh primero)" >&2; exit 1; }
-[[ -s "$MODEL" ]] || { echo "No encuentro $MODEL (ejecuta el script de descarga del modelo primero)" >&2; exit 1; }
+[[ -s "$MODEL" ]] || { echo "No encuentro $MODEL (ejecuta 2_download_maple.sh primero)" >&2; exit 1; }
 
 HELP="$("$BIN" --help 2>&1 || true)"
 has_flag() { grep -qF -- "$1" <<<"$HELP"; }
 
-# Parámetros de muestreo y ejecución interactiva (sin la bandera -i obsoleta)
 ARGS=(-m "$MODEL" -t "$THREADS" -c "$CTX"
       -n "$MAXTOK"
-      --temp 0.6 --top-p 0.95 --top-k 20)
+      --temp "$TEMP" --top-p "$TOP_P")
 
-# Necesario para interpretar correctamente la plantilla de chat del modelo
+[[ -n "${TOP_K:-}" && "$TOP_K" != "null" ]] && ARGS+=(--top-k "$TOP_K")
+[[ -n "${MIN_P:-}" && "$MIN_P" != "null" ]] && ARGS+=(--min-p "$MIN_P")
+
 has_flag "--jinja" && ARGS+=(--jinja)
-
-# Activa el modo chat conversacional por defecto si está disponible
 has_flag "-cnv" && ARGS+=(-cnv)
 
-echo "==> Iniciando Maple-Preview en la terminal (modo interactivo)..."
-echo "Escribe tu mensaje, presiona Enter y espera a que razone y responda."
-echo "Para salir de la sesión, escribe 'exit' o presiona Ctrl+C."
+echo "==> Maple-Preview (modo interactivo)"
+echo "    Config: $MAPLE_CONFIG_FILE"
+echo "    variant=$VARIANT  temp=$TEMP  threads=$THREADS  ctx=$CTX"
+echo "Escribe tu mensaje y Enter. Para salir: exit o Ctrl+C."
 echo "------------------------------------------------------------------"
-
 exec "$BIN" "${ARGS[@]}" "$@"
